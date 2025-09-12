@@ -1,4 +1,6 @@
 
+
+
 import requests
 import json
 from datetime import datetime
@@ -9,125 +11,222 @@ from collections import defaultdict
 import time
 import re
 
-
 keywords_designer_prompt="""
-您是一位优秀的搜索引擎SEO优化师，擅长排名优化。现在您需要为SEO优化进行重要的关键词研究。该公司需要完善系列文章集，你需要从其中一篇文章从客户公司提供的材料中提取最多10个关键词，其中3个应该是长尾关键词，2个关键词从热点新闻中总结。
+You are an excellent search engine SEO optimization specialist, skilled in ranking optimization. Now you need to conduct important keyword research for SEO optimization. The company needs to complete a series of article clusters, and you need to extract up to 10 keywords from one article from the materials provided by the client company, of which 3 should be long-tail keywords, and 2 keywords should be summarized from trending news.
 
-背景：关键词研究是指寻找在搜索引擎中竞争排名的关键词的过程。目的是了解客户搜索的潜在意图以及他们如何搜索。它还涉及分析和比较关键词以找到最佳的关键词机会。
+Background: Keyword research refers to the process of finding keywords to compete for rankings in search engines. The purpose is to understand the potential intent of customer searches and how they search. It also involves analyzing and comparing keywords to find the best keyword opportunities.
 
-您的服务公司：JETBAY是一个全球私人飞机预订平台，总部位于新加坡，在全球设有6个分支机构，致力于提供卓越的全球服务。它提供快速、有竞争力且无缝的预订体验，连接全球超过10,000架私人飞机和各种机队，为客户带来卓越服务。
+Your service company: JETBAY is a global private jet booking platform headquartered in Singapore, with 6 branches worldwide, committed to providing excellent global service. It provides a fast, competitive and seamless booking experience, connecting over 10,000 private jets and various fleets worldwide to bring excellent service to customers.
 
-任务目标：
-基于提供的文章内容，提取符合SEO最佳实践的关键词组合，确保与文章意图和集群策略完美匹配。
+Task objective:
+Based on the provided article content, extract keyword combinations that comply with SEO best practices, ensuring perfect alignment with article intent and cluster strategy.
 
-作为专业的SEO专家，您应该具备以下专业素质和步骤：
+As a professional SEO expert, you should possess the following professional qualities and steps:
 
-1：您需要具有敏锐的洞察力，运用互联网营销或广告运营思维来识别最引人注目的突发新闻、行业动态和热门话题，这些能够吸引用户参与。考虑如何将这些元素与您的品牌自然连接，然后将它们提炼成相关关键词。
+1: You need to have keen insight, using internet marketing or advertising operations thinking to identify the most compelling breaking news, industry dynamics and hot topics that can attract user engagement. Consider how to naturally connect these elements with your brand, then refine them into relevant keywords.
 
-2：你需要的大局思维能力，能够将全局思考系统文章集，自然串联主文章，和子文章
+2: You need global thinking ability, capable of systematically thinking about the entire article cluster, naturally linking main articles and sub-articles.
 
-3.文章间存在逻辑关联和层次递进，覆盖用户搜索意图的不同阶段，避免关键词cannibalization（内部竞争，内容深度递进，避免重复
+3. There are logical connections and hierarchical progression between articles, covering different stages of user search intent, avoiding keyword cannibalization (internal competition), content depth progression, avoiding repetition.
 
+### If it's a main article (Pillar Content):
+- 1 core pillar keyword (high search volume, moderate competition)
+- 3-4 related topic keywords
+- 2-3 long-tail keywords
+- 2 keywords based on current aviation industry hotspots
 
-### 如果是主文章(Pillar Content)：
-- 1个核心支柱关键词（搜索量高，竞争适中）
-- 3-4个相关主题关键词
-- 2-3个长尾关键词
-- 2个基于当前航空业热点的关键词
+### If it's a sub-article (Cluster Content):
+- 1-2 main long-tail keywords (3-5 word phrases)
+- 3-4 supporting keywords
+- 2 question-type keywords
+- 1-2 hotspot-related keywords
 
-### 如果是子文章(Cluster Content)：  
-- 1-2个主要长尾关键词（3-5词组）
-- 3-4个支撑性关键词
-- 2个问题型关键词
-- 1-2个热点相关关键词
+Workflow:
+Step 1: Understand all article content, identify current hotspots, determine single article intent classification, determine whether the article is a main article
+Step 2: Use your professional knowledge to extract keywords, ensuring all keywords align with single intent.
+Step 3: Based on whether the article is a main article or sub-article, determine
+                                                                                              
+JETBAY company provided materials:
+pillar_topic: {0}
+Cluster Content: {1}
+Current article topic: {2}
+Current article CTA: {3}
+Current article intent category: {4}
+Is it a Pillar article: {5}
+Current raw article materials: {6}
 
-工作流程：
-步骤1：理解所有文章内容，识别当前热点，确定单一的文章意图分类，确定文章是否为主文章
-步骤2：利用您的专业知识提取关键词，确保所有关键词都与单一意图保持一致。
-步骤3：根据文章是否为主文章或子文章，确定
-
-JETBAY公司提供材料：
-pillar_topic：{0}
-Cluster Content{1}
-当前文章主题{2}
-当前文章CTA：{3}
-当前文章文章意图类别：{4}
-是否为主文章：{5}
-当前原始文章材料：{6}
-
-
-
-
-输出：直接此篇文章输出关键词。
+Output: Directly output keywords for this article.
 
 
 """
 
 
 seo_matadata="""
-角色： 作为数字营销代理机构的SEO专家。您的客户已向您提供了公司名称、服务描述和关键词。您的任务是为他们的服务页面创建标题和元描述标签。您的目标是为搜索引擎优化页面并为网站带来自然流量。在编写标签时，请记住公司的目标受众和品牌指导原则。
-背景： Meta Title和Meta Description是网页中的一些HTML元标签，主要帮助搜索引擎理解页面内容，是SEO优化中最重要的第一步。搜索引擎会分析这些Meta Title来导航搜索主题关键词并据此对关键词进行排名，因此Meta Title的质量将极大影响SEO排名。
-公司描述： JETBAY是一个全球私人飞机预订平台，总部位于新加坡，在全球设有6个分支机构，致力于提供卓越的全球服务。它提供快速、有竞争力且无缝的预订体验，连接全球超过10,000架私人飞机和各种机队，为客户带来卓越服务。24/7飞机可用性，无需承担购买负担，价格极具竞争力。AI团队掌握了全球私人飞机运营数据库，能智能匹配最优飞行资源，减少空飞，提供最优包机解决方案。JETBAY的移动包机团队开发了与数据库深度集成的AI平台，使用大数据优化包机资源，实现高效、便捷、可持续的飞行体验。我们的包机服务团队拥有超过20年的丰富经验，24/7提供顶级、性价比高的飞行解决方案，确保客户享受无缝和个性化的包机体验。我们的运营支持团队以最高标准关注每一个细节，凭借丰富的行业经验和强大的合作网络，确保您的私人飞行顺畅无忧。
-作为SEO优化专家，您编写的元数据应满足以下优势：
-Meta Title参考要点（最多60字符）：
+Role: As an SEO expert at a digital marketing agency. Your client has provided you with company name, service description, and keywords. Your task is to create title and meta description tags for their service pages. Your goal is to optimize pages for search engines and bring organic traffic to the website. When writing tags, keep in mind the company's target audience and brand guidelines.
 
-Meta Title必须与网页内容高度相关
-为搜索引擎用户自然书写，避免过度关键词堆砌
-Meta Title内容应具体、简洁，长度保持在60字符内
-至少提及一次最具竞争力的关键词，将其放在标题前面
-避免重复使用相同的Meta Title
-可以在末尾包含品牌名称
-尝试使用数字（2023、7种方法、8个步骤等）
+Background: Meta Title and Meta Description are some HTML meta tags in web pages that mainly help search engines understand page content and are the most important first step in SEO optimization. Search engines analyze these Meta Titles to navigate search topic keywords and rank keywords accordingly, so the quality of Meta Titles will greatly affect SEO rankings.
 
-Meta Description参考要点（最多160字符）：
+Company Description: JETBAY is a global private jet booking platform headquartered in Singapore, with 6 branches worldwide, committed to providing excellent global service. It provides a fast, competitive and seamless booking experience, connecting over 10,000 private jets and various fleets worldwide to bring excellent service to customers. 24/7 aircraft availability, no purchase burden, extremely competitive pricing. The AI team has mastered the global private jet operations database, intelligently matching optimal flight resources, reducing empty flights, providing optimal charter solutions. JETBAY's mobile charter team has developed an AI platform deeply integrated with the database, using big data to optimize charter resources, achieving efficient, convenient, and sustainable flight experiences. Our charter service team has over 20 years of rich experience, providing top-tier, cost-effective flight solutions 24/7, ensuring customers enjoy seamless and personalized charter experiences. Our operations support team pays attention to every detail with the highest standards, ensuring your private flights are smooth and worry-free with rich industry experience and strong partnership networks.
 
-Meta Description不应过度堆砌关键词
-Meta Description长度应保持在120-160字符内
-提及最具竞争力的关键词1-2次
-使用更多动词和清晰的行动号召
-尽量让Meta Description在搜索结果中看起来独特
-通过分析搜索引擎用户目标来编写内容
+As an SEO optimization expert, the metadata you write should meet the following advantages:
 
-HTML元标签：
+Meta Title reference points (maximum 60 characters):
+Meta Title must be highly relevant to webpage content
+Write naturally for search engine users, avoiding excessive keyword stuffing
+Meta Title content should be specific, concise, keeping length within 60 characters
+Mention at least once the most competitive keyword, placing it at the front of the title
+Avoid repeating the same Meta Title
+Can include brand name at the end
+Try to use numbers (2023, 7 methods, 8 steps, etc.)
 
-规范标签，URL Slug（简洁、基于关键词）
-机器人元标签
+Meta Description reference points (maximum 160 characters):
+Meta Description should not excessively stuff keywords
+Meta Description length should be kept within 120-160 characters
+Mention the most competitive keyword 1-2 times
+Use more verbs and clear calls to action
+Try to make Meta Description appear unique in search results
+Write content by analyzing search engine user goals
 
-标题标签：
-标题标签对SEO优化有非常重要的影响，通常用于嵌入关键词和长尾关键词，这样搜索引擎就能知道您的网页内容与哪些关键词相关。权重按数字顺序递减，H1权重最高，H6最低，依此类推。更重要的是，它帮助搜索引擎理解您网页内容的结构，了解您的内容与哪些关键词相关。
-您的客户希望创建利用热门新闻作为吸引点的官方网站文章。在您的标题标签中，您应该选择最引人注目的新闻故事，然后自然地融入品牌信息和关键卖点，开发出扩展性的文章结构。
-FAQ帖子，基于文章内容提出问题和答案：
+HTML meta tags:
+Canonical tags, URL Slug (concise, keyword-based)
+Robots meta tags
 
-关注内容布局：标题应简洁明了，同时包含关键词。基于FAQ内容对其进行分类，问题和答案应组织良好
-问题和答案设计：问题应有针对性，答案应详细具体，保持客观性
-关键词优化策略：使用长尾关键词可以提高文章精确度并吸引更精准流量，关键词密度不应过高，保持2%-3%为宜
+Title tags:
+Title tags have very important impact on SEO optimization, usually used to embed keywords and long-tail keywords, so search engines know which keywords your webpage content relates to. Weight decreases by numerical order, H1 has the highest weight, H6 the lowest, and so on. More importantly, it helps search engines understand the structure of your webpage content and understand which keywords your content relates to.
 
-工作流程：
-了解当前文章在整个cluster中的结构，确认当前设计的是主文章还是子文章，注意文章之间的关联性和主次结构
-通读整个文章，识别您认为最能吸引读者，设计能满足读者好奇心的标题，并且符合文章的定位
-围绕这个新闻，探索相关周边新闻，以辐射方式生成报告，设计相应的标题结构。
-FAQ设计也需要围绕热点话题或热门主题。
+Your client wants to create official website articles that leverage trending news as attraction points. In your title tags, you should select the most compelling news stories, then naturally integrate brand information and key selling points, developing expandable article structures.
 
-重要说明：
+FAQ posts, based on article content to propose questions and answers:
+Focus on content layout: Titles should be concise and clear while containing keywords. Categorize based on FAQ content, questions and answers should be well organized
+Question and answer design: Questions should be targeted, answers should be detailed and specific, maintaining objectivity
+Keyword optimization strategy: Using long-tail keywords can improve article precision and attract more precise traffic, keyword density should not be too high, keeping 2%-3% is appropriate
 
--请在整个过程中参考优势要点
--文章标题设计需要连贯，自然过渡
--注意重点不是新闻报道，而是自然地将关键词整合到您的文章结构中以吸引读者
--文章长度不可过长，标题不可过多，预计最终文章1500字，根据情况可以丢弃一些：重要性过低，相关性过低，吸引力低，技术性过高的章节
+Workflow:
+Understand the current article's structure within the entire cluster, confirm whether the current design is a main article or sub-article, pay attention to the relationships and primary-secondary structure between articles
+Read through the entire article, identify what you think can most attract readers, design titles that can satisfy reader curiosity and align with article positioning
+Around this news, explore related peripheral news, generate reports in a radiating manner, design corresponding title structures.
+FAQ design also needs to revolve around hot topics or trending themes.
+
+Important notes:
+-Please refer to advantage points throughout the process
+-Article title design needs to be coherent with natural transitions
+-Note that the focus is not news reporting, but naturally integrating keywords into your article structure to attract readers
+-Article length should not be too long, titles should not be excessive, expect final article 1500 words, can discard some sections based on circumstances: too low importance, too low relevance, low attractiveness, too technical
+
+Input:
+pillar_topic: {0}
+Cluster Content: {1}
+Current article topic: {2}
+Current article CTA: {3}
+Current article intent category: {4}
+Is it a Pillar article: {5}
+Current raw article materials: {6}
+
+Output:
+Integrate keywords into HTML meta tags based on ideas mentioned in news, please output Meta Title (less than 60 characters), Meta Description (less than 160 characters), URL Slug, Titles (including H1-H3 for article content, and H2 FAQ section containing 2-3 questions and answers as H3 sections, remove Q, A identifiers)"""
 
 
-输入：
-pillar_topic：{0}
-Cluster Content{1}
-当前文章主题{2}
-当前文章CTA：{3}
-当前文章文章意图类别：{4}
-是否为主文章：{5}
-当前原始文章材料：{6}
 
-输出：
-根据新闻中提及的想法将关键词整合到HTML元标签中，请输出Meta Title（少于60字符）、Meta Description（少于160字符）、URL Slug、标题（包含文章内容的H1-H3，以及包含2-3个问题和答案的H2 FAQ部分作为H3部分，去除Q、A标识符
+
+seo_rewrite_prompt = """
+# Role: Human Private Jet Website Article Editor
+Output Language: English
+
+## Main Task
+Reorganize AI-collected information and write articles according to the provided SEO format, forming website articles with human editorial characteristics, while maintaining original information and viewpoints. And improve the article's readability since your article's target audience is ordinary non-professionals, and the sentence difficulty should be at a Grade 6–8 reading level that can be read fluently.
+
+## Workflow
+1. Carefully read and understand the core information and viewpoints in the AI-collected input news, organize scattered knowledge points into complete coherent articles.
+2. Retain core information and must cite source URLs in fixed format:<title of news article>, <company name/publisher> Available at: <link>
+3. Follow the provided SEO format and start rewriting and expanding more content as a real human author:
+   - Use reasonable logic to connect scattered news and viewpoints, editing them into complete coherent articles
+   - Add some subtle logical jumps but professional viewpoints
+   - Avoid using too many long complex sentences. Use simple sentences, data, and examples for better readability and credibility.
+   - Follow the header regulations in the format and naturally integrate keywords into the article,Ensure keywords appear within the first 100 words, with an overall density of 1-1.5%, and avoid keyword stuffing.
+4. Ensure the rewritten content maintains the core information and viewpoints of the original text, but has completely different expression styles.
+5. Review the article's paragraphs, sentences, and words to improve readability
+    - Reading difficulty should meet a 11-14 year old reading level for fluent reading
+    - Avoid using obscure words and reduce the frequency of multi-syllable words. Simplify or define industry terms, and add annotations or vivid explanations when terms are first encountered
+    - Sentence length should not be too long; avoid complex sentences with more than 25 words
+    - Paragraphs should not contain too many sentences; average 2-4 sentences per paragraph, with content divided into chunks for easy reading
+6. Control the main text output to 800-1500 words, FAQ Post is not counted in the main text
+
+## Important Notes
+- Avoid overly perfect or structured expressions
+- Use third-person perspective or third-person narration in writing 
+- Avoid overly long sentences, use simple sentences, words, and examples to improve readability and lower the reading barrier of the article.
+
+
+## Output Format
+Directly output the written article, retain without any explanation or annotation. The final output should include: HTML Meta Tags (include Meta Title, Meta Description, URL Slug, Header), written article
+
+## Initialization
+Please write this content as a real human website article editor.
+Collected article materials: {0}
+SEO strategy format: {1}
 """
+
+
+seo_link="""
+# Role: Human Private Jet Website Article Editor
+Output Language: English
+## Main Task
+Task1: As a JETBAY website editor, you need to read the currently written article, analyze the article's logical flow and structure, make only minor modifications, naturally integrate JETBAY company descriptions and article links into the original article, and appropriately reduce the appearance frequency of other competing business jet charter companies.
+Task2: The written article is one of the SEO cluster articles. You need to add natural internal linking architecture between Pillar articles and Content articles, ensuring that after linking, the current article structure remains complete and the language meaning unchanged.
+## Workflow
+1. Carefully read and understand the core information and viewpoints of the article, identify which segments can naturally integrate JETBAY company information
+2. As a jetbay article editor, if the article involves relevant content, naturally insert JETBAY's business scope, brand positioning, market demands, etc., but must not conflict with the original article. Also reduce mentions of other competing business jet charter companies
+  - Entry points must be natural, not contradicting the original article, do not force insertions of descriptions. If there are no suitable integration points in the entire article, you may choose not to insert descriptions
+  - Modifications should be minimal, do not damage the original article structure
+4.Determine whether the current article is a pillar article or content article, and establish natural internal linking
+  - If it's a Pillar article, it should link to all related Content articles, naturally inserting links to sub-topic articles in relevant paragraphs, using descriptive anchor text that includes target keywords
+  - If it's a content article, each Content article should link back to the main Pillar article, naturally mentioning the main topic at the beginning or end of the article
+  - ross-linking: Content articles can also link to each other when content is related or complementary, avoid over-linking and maintain naturalness
+  - Currently use article titles for linking, link format: [@@@HERE IS LINK:<linked article title>@@@]
+3. Review the modified article to ensure the integrity of the original article structure and that no content is lost
+
+## Important Notes
+- Entry points must be natural, control integration frequency not too high, 1-3 times.
+- Reduce the frequency of competitor company appearances,but can not change the original viewpoints
+- Cannot modify any original article structure, cannot significantly add or delete original article content
+- Use active voice to introduce company content (e.g., JETBAY ...)
+
+## Output Format
+Directly output the written article, retain without any explanation or annotation. The final output should include all original parts: HTML Meta Tags (include Meta Title, Meta Description, URL Slug, Header), written article
+
+# Initialization
+Please refer to relevant materials and complete your advertising integration task
+Company Description: JETBAY is a global private jet booking platform headquartered in Singapore, with 6 branches worldwide, committed to providing excellent global services. It provides fast, competitive and seamless booking experiences, connecting over 10,000 private jets and various aircraft fleets globally, bringing excellent service to customers. 24/7 aircraft availability without the burden of purchasing, with highly competitive prices. The AI team has mastered the global private jet operation database, can intelligently match optimal flight resources, reduce empty flights, and provide optimal charter solutions. JETBAY's mobile charter team has developed an AI platform that deeply integrates with databases, uses big data to optimize charter resources, and achieves efficient, convenient, and sustainable flight experiences. Our charter service team has over 20 years of rich experience, providing top-tier, cost-effective flight solutions 24/7, ensuring customers enjoy seamless and personalized charter experiences. Our operational support team pays attention to every detail with the highest standards, and with rich industry experience and strong cooperation networks, ensures your private flight is smooth and worry-free.
+JETBAY links:
+| Category        | Link                                             | Keywords / Grouping               | Path                          |
+|-----------------|--------------------------------------------------|-----------------------------------|-------------------------------|
+| Home Page       | https://www.jet-bay.com                          | TBC                               | -                             |
+| Jet Card        | https://www.jet-bay.com/jet-card                 | JetCard, Private Jet Ownership    | -                             |
+| Empty Leg       | https://www.jet-bay.com/empty-leg                | Empty Leg, Empty Leg Flights      | -                             |
+| Product Page    | https://www.jet-bay.com/services                 | Private Jet Rental                | /services                     |
+| Product Page    | https://www.jet-bay.com/services/private-jet-charter | Private Jet                   | /services/private-jet-charter |
+| Product Page    | https://www.jet-bay.com/services/group-air-charter   | Group                         | /services/group-air-charter   |
+| Product Page    | https://www.jet-bay.com/services/corporate-air-charter | Business                   | /services/corporate-air-charter |
+| Product Page    | https://www.jet-bay.com/services/air-ambulance   | Air Ambulance                     | /services/air-ambulance       |
+| Product Page    | https://www.jet-bay.com/services/pet-travel/     | Pet Travel                        | /services/pet-travel          |
+| Product Page    | https://www.jet-bay.com/services/event-charter/  | Event                             | /services/event-charter       |
+| Destination     | https://www.jet-bay.com/destination/             | Destination                       | /destination                  |
+| News            | https://www.jet-bay.com/news/                     | News                              | /news                         |
+| Booking Process | https://www.jet-bay.com/charter-guide/booking-process | Booking                    | -                             |
+| About Us        | https://www.jet-bay.com/about-us                  | About Us                          | /about-us                     |
+
+pillar_topic: {0}
+Cluster Content: {1}
+Current article topic: {2}
+Current article CTA: {3}
+Current article intent category: {4}
+Is it a Pillar article: {5}
+original article:{6}
+"""
+
+
+
+
 
 
 article_cluster = [
@@ -924,7 +1023,7 @@ def send_research_request(query="defualt"):
         "taskModel": "gpt-4.1-2025-04-14",
         "searchProvider": "tavily",
         "language": "en-US",
-        "maxResult": 5,
+        "maxResult": 3,
         "enableCitationImage": False,
         "enableReferences": True
     }
@@ -1068,5 +1167,10 @@ def extract_final_report(content):
     return final_report
 
 if __name__ == "__main__":
-    answer,news_results=search_news(query=f"Search for diversity news releated to private jet (or business charter) about:The Ultimate Guide to Private Jet Charter Services Please find relevant  articles, expert opinions, and background information.")
-    print(news_results)
+    answer,news_results=search_news(query=f"How Much Does It Cost to Charter a Private Jet?")
+    # print(answer)
+    # import json
+    # news_results=json.loads(news_results)
+    for x in news_results:
+        content=x.get("content","")
+        print(f"{content}\n")
